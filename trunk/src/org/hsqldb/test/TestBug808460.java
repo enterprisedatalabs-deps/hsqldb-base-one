@@ -43,7 +43,7 @@ import java.sql.Statement;
  * @version 1.7.2
  * @since 1.7.2
  */
-public class TestBug808460 extends TestBugBase {
+public class TestBug808460 extends TestBase {
 
     public TestBug808460(String name) {
         super(name);
