@@ -58,4 +58,8 @@ interface DatabaseRowInputInterface {
     public int available() throws IOException;
 
     public Object[] readData(int[] colTypes) throws IOException, SQLException;
+
+    public void resetRow(int pos, int size) throws IOException;
+
+    public byte[] getBuffer();
 }

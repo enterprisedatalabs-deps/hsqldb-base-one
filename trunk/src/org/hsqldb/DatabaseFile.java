@@ -86,13 +86,15 @@ class DatabaseFile extends RandomAccessFile {
     protected long pos;
     protected int  index;
     protected int  count;
+    final boolean  readOnly;
 
     DatabaseFile(String name, String mode,
                  int inSize) throws FileNotFoundException, IOException {
 
         super(name, mode);
 
-        in = new byte[inSize];
+        readOnly = mode.equals("r");
+        in       = new byte[inSize];
     }
 
     protected void realSeek(long newPos) throws IOException {
@@ -161,7 +163,26 @@ class DatabaseFile extends RandomAccessFile {
             b[i] = (byte) next;
         }
 
-        return (i);
+        return i;
+    }
+
+// fredt@users - patch 1.7.2 - method added
+    public int read(byte[] b, int offset, int length) throws IOException {
+
+        int i = 0;
+        int next;
+
+        for (; i < length; i++) {
+            next = read();
+
+            if (next == -1) {
+                return (-1);
+            }
+
+            b[offset + i] = (byte) next;
+        }
+
+        return i;
     }
 
     //-- readInt is final.
@@ -181,7 +202,7 @@ class DatabaseFile extends RandomAccessFile {
             ret += (next & 0xff);
         }
 
-        return (ret);
+        return ret;
     }
 
     public void write(byte[] b) throws IOException {
@@ -190,6 +211,14 @@ class DatabaseFile extends RandomAccessFile {
         pos   += b.length;
 
         super.write(b);
+    }
+
+    public void write(byte[] b, int off, int len) throws IOException {
+
+        index = count = 0;
+        pos   += len;
+
+        super.write(b, off, len);
     }
 
     //-- writeInt is final.
