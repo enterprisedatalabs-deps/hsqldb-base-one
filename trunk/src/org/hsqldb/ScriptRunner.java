@@ -77,23 +77,17 @@ import org.hsqldb.lib.StopWatch;
 class ScriptRunner {
 
     /**
-     *  Method declaration
+     *  This is used to read the *.log file and manage any necessary
+     *  transaction rollback.
      *
      * @throws  SQLException
      */
     static void runScript(Database dDatabase, String sFileScript,
                           int logType) throws SQLException {
 
-        if (Trace.TRACE) {
-            Trace.trace();
-        }
-
         if (!FileUtil.exists(sFileScript)) {
             return;
         }
-
-        // fredt - needed for forward referencing FK constraints
-        dDatabase.setReferentialIntegrity(false);
 
         HsqlHashMap sessionMap = new HsqlHashMap();
         Session     sysSession = dDatabase.getSysSession();
@@ -104,8 +98,6 @@ class ScriptRunner {
             DatabaseScriptReader scr =
                 DatabaseScriptReader.newDatabaseScriptReader(dDatabase,
                     sFileScript, logType);
-
-            scr.readAll(sysSession);
 
             while (true) {
                 String s = scr.readLoggedStatement();
@@ -125,7 +117,7 @@ class ScriptRunner {
                                                        false);
 
                         sessionMap.put(id, current);
-                        dDatabase.registerSession(current);
+                        dDatabase.sessionManager.registerSession(current);
                     }
 
                     s = s.substring(s.indexOf('/', 1) + 1);
@@ -144,7 +136,7 @@ class ScriptRunner {
             }
 
             scr.close();
-            dDatabase.closeAllSessions();
+            dDatabase.sessionManager.closeAllSessions();
 
             if (Trace.TRACE) {
                 Trace.trace("restore time: " + sw.elapsedTime());
@@ -152,7 +144,5 @@ class ScriptRunner {
         } catch (IOException e) {
             throw Trace.error(Trace.FILE_IO_ERROR, sFileScript + " " + e);
         }
-
-        dDatabase.setReferentialIntegrity(true);
     }
 }
