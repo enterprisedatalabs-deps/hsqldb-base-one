@@ -65,7 +65,7 @@ public class HsqlServerFactory {
                                    e.getErrorCode());
         }
 
-        server.setState(ServerConstants.SERVER_ONLINE);
+        server.setState(ServerConstants.SERVER_STATE_ONLINE);
 
         // Server now implementes HsqlSocketRequestHandler,
         // so there's really no need for HsqlSocketRequestHandlerImpl
