@@ -70,7 +70,6 @@ package org.hsqldb;
 import org.hsqldb.lib.HsqlArrayList;
 import org.hsqldb.lib.HashMap;
 import java.io.IOException;
-import java.sql.SQLException;
 import org.hsqldb.lib.FileUtil;
 import org.hsqldb.lib.StopWatch;
 
@@ -80,10 +79,10 @@ class ScriptRunner {
      *  This is used to read the *.log file and manage any necessary
      *  transaction rollback.
      *
-     * @throws  SQLException
+     * @throws  HsqlException
      */
     static void runScript(Database database, String scriptFilename,
-                          int logType) throws SQLException {
+                          int logType) throws HsqlException {
 
         if (database.filesInJar) {
             if (ScriptRunner.class.getClassLoader().getResource(
@@ -95,9 +94,11 @@ class ScriptRunner {
         }
 
         HashMap sessionMap = new HashMap();
-        Session     sysSession = database.sessionManager.getSysSession();
-        Session     current    = sysSession;
+        Session sysSession = database.sessionManager.getSysSession();
+        Session current    = sysSession;
+
         database.setReferentialIntegrity(false);
+
         try {
             StopWatch sw = new StopWatch();
             DatabaseScriptReader scr =
@@ -134,7 +135,7 @@ class ScriptRunner {
                         Trace.printSystemOut("error in " + scriptFilename
                                              + " line: "
                                              + scr.getLineNumber());
-                        Trace.printSystemOut(result.sError);
+                        Trace.printSystemOut(result.errorString);
                     }
                 }
             }
@@ -148,6 +149,7 @@ class ScriptRunner {
         } catch (IOException e) {
             throw Trace.error(Trace.FILE_IO_ERROR, scriptFilename + " " + e);
         }
+
         database.setReferentialIntegrity(true);
     }
 }
