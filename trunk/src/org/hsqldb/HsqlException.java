@@ -32,6 +32,10 @@
 package org.hsqldb;
 
 /**
+ * Class encapsulating all exceptions that can be thrown within the engine.
+ * Instances are used to create instances of  java.sql.SQLException and returned
+ * to JDBC callers.
+ *
  * @author fredt@users
  * @version 1.7.2
  * @since 1.7.2
@@ -43,9 +47,9 @@ public class HsqlException extends Exception {
     int    code;
 
     /**
-     * @param prompt
+     * @param message String
      * @param state XOPEN / SQL code for exceptoin
-     * @param exception number code in HSQLDB
+     * @param code number code in HSQLDB
      */
     public HsqlException(String message, String state, int code) {
 
@@ -54,6 +58,9 @@ public class HsqlException extends Exception {
         this.code    = code;
     }
 
+    /**
+     * @param r containing the members
+     */
     public HsqlException(Result r) {
 
         this.message = r.getMainString();
@@ -61,14 +68,23 @@ public class HsqlException extends Exception {
         this.code    = r.getStatementID();
     }
 
+    /**
+     * @return message
+     */
     public String getMessage() {
         return message;
     }
 
+    /**
+     * @return SQL State
+     */
     public String getSQLState() {
         return state;
     }
 
+    /**
+     * @return vendor specific error code
+     */
     public int getErrorCode() {
         return code;
     }
