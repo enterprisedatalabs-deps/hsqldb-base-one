@@ -172,7 +172,10 @@ class HsqlName {
     }
 
     public boolean equals(HsqlName other) {
-        return name.equals(other.name) && isNameQuoted == other.isNameQuoted;
+        if (Trace.TRACE){
+            Trace.trace("HsqlName.equals()");
+        }
+        return hashCode == other.hashCode;
     }
 
     /**
