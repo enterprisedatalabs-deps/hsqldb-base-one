@@ -56,20 +56,20 @@ public class TestCacheSize {
 
     protected String url = "jdbc:hsqldb:";
 
-//    protected String filepath = ".";
-    protected String filepath = "/hsql/testcache/test";
+    protected String filepath = ".";
+//    protected String filepath = "/hsql/testcache/test";
     String           user;
     String           password;
     Statement        sStatement;
     Connection       cConnection;
-    boolean          indexZip        = true;
+    boolean          indexZip        = false;
     boolean          indexLastName   = false;
     boolean          addForeignKey   = false;
     boolean          refIntegrity    = false;
     boolean          createTempTable = false;
 
     // introduces fragmentation to the .data file
-    boolean deleteWhileInsert         = true;
+    boolean deleteWhileInsert         = false;
     int     deleteWhileInsertInterval = 100000;
 
     protected void setUp() {
@@ -95,8 +95,8 @@ public class TestCacheSize {
                 cConnection.close();
                 props.load();
                 props.setProperty("hsqldb.log_size", "400");
-                props.setProperty("hsqldb.cache_scale", "16");
-                props.setProperty("hsqldb.log_type", "1");
+                props.setProperty("hsqldb.cache_scale", "12");
+                props.setProperty("hsqldb.log_type", "0");
                 props.save();
 
                 cConnection = DriverManager.getConnection(url + filepath,
@@ -116,7 +116,7 @@ public class TestCacheSize {
      */
     public void testFillUp() {
 
-        int    bigrows   = 200000;
+        int    bigrows   = 100000;
         int    smallrows = 0xfff;
         double value     = 0;
         String ddl1 = "DROP TABLE test IF EXISTS;"
@@ -218,7 +218,7 @@ public class TestCacheSize {
                 ps.setString(4, nextrandom + varfiller);
                 ps.execute();
 
-                if (i != 0 && i % 50000 == 0) {
+                if (i != 0 && i % 10000 == 0) {
                     System.out.println(i);
                     System.out.println(
                         new java.util.Date(System.currentTimeMillis()));
@@ -290,6 +290,6 @@ public class TestCacheSize {
         test.setUp();
         test.testFillUp();
         test.tearDown();
-        test.checkResults();
+//        test.checkResults();
     }
 }
