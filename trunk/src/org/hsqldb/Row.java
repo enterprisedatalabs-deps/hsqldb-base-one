@@ -126,6 +126,8 @@ class Row {
         }
 
         oData = o;
+
+        t.addRowToStore(this);
     }
 
     /**
