@@ -68,18 +68,14 @@
 package org.hsqldb;
 
 import java.io.File;
-import java.io.IOException;
-import java.net.ServerSocket;
 import java.net.Socket;
-import java.lang.reflect.Method;
-import java.lang.reflect.InvocationTargetException;
-import java.security.Security;
-import java.security.Provider;
-import org.hsqldb.lib.java.javaSystem;
 
 // fredt@users 20020215 - patch 1.7.0 by fredt
 // method rorganised to use new HsqlServerProperties class
 // unsaved@users 20021113 - patch 1.7.2 - SSL support
+// boucherb@users 20030510 - patch 1.7.2 - SSL support moved to factory interface
+// boucherb@users 20030510 - patch 1.7.2 - moved all common code to Server
+// boucherb@users 20030510 - patch 1.7.2 - general lint removal
 
 /**
  *  WebServer acts as an HTTP server and is one way of
@@ -87,7 +83,9 @@ import org.hsqldb.lib.java.javaSystem;
  *  deliver static files and can also process database queries. An applet
  *  will need only the JDBC classes to access the database. The WebServer
  *  can be configured with the file 'webserver.properties'. This is an
- *  example of the file: <pre>
+ *  example of the file:
+ *
+ * <pre>
  * server.port=80
  * server.database=test
  * server.root=./
@@ -101,245 +99,65 @@ import org.hsqldb.lib.java.javaSystem;
  * .class=application/octet-stream
  * .jpg=image/jpeg
  * .jgep=image/jpeg
- * .zip=application/x-zip-compressed</pre>
+ * .zip=application/x-zip-compressed
+ * </pre>
+ *
  *  Root: use / as separator even for DOS/Windows, it will be replaced<BR>
  *  Mime-types: file ending must be lowercase<BR>
  *
- * @version 1.7.0
+ * @since 1.x
+ * @version 1.7.2
  */
 public class WebServer extends Server {
 
-    static final String mServerName = "HSQLDB/1.7.2";
-    String              mRoot;
-    String              mDefaultFile;
-    char                mPathSeparatorChar;
-    boolean             isTls        = false;
-    private Method      AcceptMethod = null;
+    protected int serverProtocol = SC_PROTOCOL_HTTP;
+
+    public WebServer() {
+        super(SC_PROTOCOL_HTTP);
+    }
 
     /**
-     *  Method declaration
+     *  Starts a new WebServer.
      *
-     * @param  arg
+     * @param  args the "command line" parameters with which to start
+     *      the WebServer.  "-?" will cause the command line arguments
+     *      help to be printed to the standard output
      */
-    public static void main(String arg[]) {
+    public static void main(String args[]) {
 
-        if (arg.length > 0) {
-            String p = arg[0];
+        WebServer      server;
+        HsqlProperties props;
+        String         propsPath;
+
+        if (args.length > 0) {
+            String p = args[0];
 
             if ((p != null) && p.startsWith("-?")) {
-                printHelp();
+                printHelp("webserver.help");
 
                 return;
             }
         }
 
-        WebServer      server = new WebServer();
-        HsqlProperties props  = HsqlProperties.argArrayToProps(arg, "server");
+        props = HsqlProperties.argArrayToProps(args, SC_KEY_PREFIX);
+
+        // Standard behaviour when started from the command line
+        // is to halt the VM when the server exits.  This may, of 
+        // course, be partially overridden with a security policy
+        props.setPropertyIfNotExists(SC_KEY_NO_SYSTEM_EXIT, "false");
+
+        server    = new WebServer();
+        propsPath = server.getDefaultPropertiesPath();
+
+        server.print("Invoked from main() method");
+        server.print("Loading properties from [" + propsPath + "]");
+
+        if (!server.putPropertiesFromFile(propsPath)) {
+            server.print("Could not load properties from file");
+            server.print("Using cli/default properties only");
+        }
 
         server.setProperties(props);
-        server.run();
-    }
-
-    void setProperties(HsqlProperties props) {
-
-        isTls = (System.getProperty("javax.net.ssl.keyStore") != null);
-        serverProperties = new HsqlProperties("webserver");
-
-        try {
-            serverProperties.load();
-        } catch (Exception e) {
-            Trace.printSystemOut(
-                "webserver.properties"
-                + " not found, using command line or default properties");
-        }
-
-        serverProperties.addProperties(props);
-        serverProperties.setPropertyIfNotExists("server.database", "test");
-        serverProperties.setPropertyIfNotExists("server.port", isTls ? "443"
-                                                                     : "80");
-
-        mRoot = serverProperties.setPropertyIfNotExists("server.root", "./");
-        mDefaultFile =
-            serverProperties.setPropertyIfNotExists("server.default_page",
-                "index.html");
-
-        if (serverProperties.isPropertyTrue("server.trace")) {
-            javaSystem.setLogToSystem(true);
-        }
-
-        traceMessages = !serverProperties.isPropertyTrue("server.silent",
-                true);
-    }
-
-    /**
-     *  Method declaration
-     *
-     */
-    private void run() {
-
-        ServerSocket socket = null;
-
-        try {
-            int port = serverProperties.getIntegerProperty("server.port",
-                isTls ? 443
-                      : 80);
-            String database = serverProperties.getProperty("server.database");
-
-            Trace.printSystemOut("Opening database: " + database);
-            printTraceMessages();
-
-            mPathSeparatorChar = File.separatorChar;
-            mDatabase          = new Database(database);
-            socket             = null;
-
-            if (isTls) {
-                try {
-                    Object[]    oaInt  = { new Integer(port) };
-                    Class[]     caInt  = { int.class };
-                    ClassLoader loader = getClass().getClassLoader();
-
-                    if (loader == null) {
-                        throw new IncompatibleClassChangeError(
-                            "Failed to retrieve a ClassLoader (Java 1.1?).  Cannot do TLS");
-                    }
-
-                    try {
-                        Security.addProvider(
-                            (Provider) loader.loadClass(
-                                "com.sun.net.ssl.internal.ssl.Provider")
-                                    .newInstance());
-
-                        // User may have some other Provider loaded.
-                        // If not, error will be caught later
-                    } catch (Exception e) {}
-
-                    Class SSLSSF = loader.loadClass(
-                        "javax.net.ssl.SSLServerSocketFactory");
-
-                    AcceptMethod = loader.loadClass(
-                        "javax.net.ssl.SSLServerSocket").getMethod(
-                        "accept", null);
-                    socket = (ServerSocket) SSLSSF.getMethod(
-                        "createServerSocket", caInt).invoke(
-                        SSLSSF.getMethod("getDefault", null).invoke(
-                            null, null), oaInt);
-
-                    Trace.printSystemOut(
-                        new java.util.Date(System.currentTimeMillis())
-                        + " Running with TLS/SSL-encrypted JDBC");
-                } catch (SecurityException se) {
-                    throw new Exception(
-                        "You do not have permission to use the needed SSL resources");
-                } catch (IllegalAccessException iae) {
-                    throw new Exception(
-                        "You do not have permission to use the needed SSL resources");
-                } catch (ClassNotFoundException cnfe) {
-                    throw new ClassNotFoundException("JSSE not installed");
-                } catch (NoSuchMethodException nsme) {
-                    throw new Exception(
-                        "Failed to find an SSL method even though JSSE "
-                        + "is installed:\n" + nsme);
-
-                    // Need to unwrap the following exceptions
-                } catch (InvocationTargetException ite) {
-                    Throwable t = ite.getTargetException();
-
-                    if (t.toString().endsWith("no SSL Server Sockets")) {
-                        throw new Exception(
-                            t.toString()
-                            + "\n(If you are running Java 1.2 or 1.3, keystore could be "
-                            + "invalid or password wrong)");
-                    } else {
-                        throw ((t instanceof Exception) ? ((Exception) t)
-                                                        : ite);
-                    }
-                } catch (ExceptionInInitializerError eiie) {
-                    Throwable t = eiie.getException();
-
-                    if (t instanceof Exception) {
-                        throw (Exception) t;
-                    } else {
-                        throw eiie;
-                    }
-                }
-            } else {
-                socket = new ServerSocket(port);
-            }
-        } catch (Exception e) {
-            traceError("WebServer.run/init: " + e);
-
-            return;
-        }
-
-        try {
-            while (true) {
-                Socket s = null;
-
-                if (isTls) {
-                    try {
-                        s = (Socket) AcceptMethod.invoke(socket, null);
-                    } catch (IllegalAccessException iae) {
-                        throw new IOException(
-                            "You do not have permission to use the needed SSL resources");
-
-                        // Need to unwrap the following exceptions
-                    } catch (InvocationTargetException ite) {
-                        Throwable t = ite.getTargetException();
-
-                        throw new IOException((t instanceof Exception)
-                                              ? ((Exception) t).toString()
-                                              : ite.toString());
-                    } catch (ExceptionInInitializerError eiie) {
-                        Throwable t = eiie.getException();
-
-                        throw new IOException((t instanceof Exception)
-                                              ? ((Exception) t).toString()
-                                              : eiie.toString());
-                    }
-                } else {
-                    s = socket.accept();
-                }
-
-                WebServerConnection c = new WebServerConnection(s, this,
-                    isTls);
-
-                thread = new Thread(c);
-
-                thread.start();
-            }
-        } catch (IOException e) {
-            traceError("WebServer.run/loop: " + e.getMessage());
-        }
-    }
-
-    static void printHelp() {
-
-        Trace.printSystemOut(
-            "Usage: java WebServer [-options]\n" + "where options include:\n"
-            + "    -port <nr>            port where the server is listening\n"
-            + "    -database <name>      name of the database\n"
-            + "    -root <path>          root path for sending files\n"
-            + "    -default_page <file>  default page when page name is missing\n"
-            + "    -silent <true/false>  false means display all queries\n"
-            + "    -trace <true/false>   display JDBC trace messages\n"
-            + "The command line arguments override the values in the webserver.properties file.");
-    }
-
-    void printTraceMessages() {
-
-        trace("server.port        ="
-              + serverProperties.getProperty("server.port"));
-        trace("server.database    ="
-              + serverProperties.getProperty("server.database"));
-        trace("server.root        ="
-              + serverProperties.getProperty("server.root"));
-        trace("server.default_page="
-              + serverProperties.getProperty("server.default_page"));
-        trace("server.silent      ="
-              + serverProperties.getProperty("server.silent"));
-        Trace.printSystemOut("HSQLDB web server " + jdbcDriver.VERSION
-                             + " is running");
-        Trace.printSystemOut(
-            "Use SHUTDOWN to close normally. Use [Ctrl]+[C] to abort abruptly");
+        server.start();
     }
 }
