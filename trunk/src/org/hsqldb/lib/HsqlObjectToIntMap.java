@@ -54,4 +54,8 @@ public class HsqlObjectToIntMap {
         return oldvalue == null ? -1
                                 : oldvalue.intValue();
     }
+
+    public boolean containsKey(Object key) {
+        return get(key) != -1;
+    }
 }
