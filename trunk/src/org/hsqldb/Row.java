@@ -95,7 +95,9 @@ class Row {
      */
     static Row newRow(Table t, Object o[]) throws SQLException {
 
-        if (t.isCached()) {
+        if (t.isText()){
+            return new CachedDataRow(t,o);
+        } else if (t.isCached()) {
             return new CachedRow(t, o);
         } else {
             return new Row(t, o);
@@ -126,11 +128,11 @@ class Row {
 
         oData = o;
     }
-
+/*
     void setPrimaryNode(Node primary) {
         nPrimaryNode = primary;
     }
-
+*/
     /**
      * Get the node for a given index.
      *
