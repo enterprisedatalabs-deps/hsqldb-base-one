@@ -53,6 +53,8 @@ interface DatabaseRowOutputInterface {
 
     public void writeIntData(int i) throws IOException;
 
+    public void writeIntData(int i, int position) throws IOException;
+
     // resets the data after copying to new byte[]
     public byte[] toByteArray() throws IOException;
 
@@ -66,7 +68,7 @@ interface DatabaseRowOutputInterface {
     public int getSize(CachedRow row) throws SQLException;
 
     // simply returns the byte[] buffer
-    public byte[] getByteArray();
+    public byte[] getBuffer();
 
     // used with getByteArray() to get the current size
     public int size();
